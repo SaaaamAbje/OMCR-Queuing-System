@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+ <meta charset="UTF-8">
+ <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+ <title>OMCR – Queue Display</title>
+ <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+ <style>
+  :root {
+    --navy:#1A2B3C; --navy-dark:#111E2B; --navy-mid:#243B52;
+    --gold:#A8722A; --gold-light:#D9AA55;
+    --bg:#F0F4F8; --white:#ffffff; --border:#C8D5E2; --border-light:#DCE6EF;
+    --text:#0D1B2A; --text-2:#3D5470; --text-muted:#6B7E94; --tag-bg:#E0E9F3;
+    --green:#15803d; --safe-bottom:env(safe-area-inset-bottom,16px);
+  }
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+  .lucide{display:inline-block;vertical-align:middle;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;}
+  .nav-icon .lucide{width:20px;height:20px;display:block;margin:0 auto;}
+  .window-tab .lucide{width:13px;height:13px;vertical-align:-2px;margin-right:3px;}
+  .mini-icon .lucide{width:13px;height:13px;vertical-align:-2px;margin-right:3px;}
+  .treasury-icon .lucide{width:46px;height:46px;stroke:var(--navy);}
+  html,body{height:100%;background:var(--bg);color:var(--text);font-family:'Inter',sans-serif;overflow-x:hidden;}
+  .phone-shell{min-height:100vh;max-width:430px;margin:0 auto;background:var(--bg);display:flex;flex-direction:column;box-shadow:0 0 0 1px rgba(0,0,0,.07),0 28px 72px rgba(0,0,0,.16);}
+  @media(min-width:500px){body{background:#b8c6d4;display:flex;align-items:flex-start;justify-content:center;padding:2rem 0;min-height:100vh;}.phone-shell{border-radius:44px;overflow:hidden;min-height:812px;}}
+
+  /* STATUS BAR */
+  .status-bar{background:var(--navy-dark);padding:.48rem 1.5rem .3rem;display:flex;align-items:center;justify-content:space-between;}
+  .status-time{font-family:'IBM Plex Mono',monospace;font-size:.73rem;font-weight:600;color:white;}
+  .status-icons{display:flex;align-items:center;gap:.35rem;color:white;font-size:.68rem;}
+  /* live chip with connecting state */
+  .live-chip{display:flex;align-items:center;gap:.28rem;background:rgba(21,128,61,.28);border:1px solid rgba(74,222,128,.38);border-radius:20px;padding:.14rem .48rem;font-size:.58rem;font-weight:700;color:#4ade80;text-transform:uppercase;transition:all .3s;}
+  .live-chip.connecting{background:rgba(234,179,8,.18);border-color:rgba(250,204,21,.38);color:#facc15;}
+  .live-dot{width:5px;height:5px;border-radius:50%;background:#4ade80;animation:blink 1.5s infinite;flex-shrink:0;}
+  .live-dot.connecting{background:#facc15;}
+  @keyframes blink{0%,100%{opacity:1}50%{opacity:.2}}
+
+  /* APP HEADER */
+  .app-header{background:linear-gradient(160deg,var(--navy-dark) 0%,var(--navy) 100%);padding:1rem 1.25rem 1.2rem;border-bottom:3px solid var(--gold);}
+  .header-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:1rem;}
+  .header-brand{display:flex;align-items:center;gap:.62rem;}
+  .app-seal{width:38px;height:38px;background:rgba(168,114,42,.18);border:1.5px solid rgba(168,114,42,.42);border-radius:10px;overflow:hidden;display:flex;align-items:center;justify-content:center;}
+  .brand-name{font-size:.8rem;font-weight:800;color:white;}
+  .brand-sub{font-size:.6rem;color:rgba(255,255,255,.45);margin-top:.04rem;}
+  /* improved clock with date */
+  .clock-group{text-align:right;}
+  .clock-badge{font-family:'IBM Plex Mono',monospace;font-size:.76rem;color:rgba(255,255,255,.72);background:rgba(0,0,0,.2);border:1px solid rgba(255,255,255,.1);border-radius:7px;padding:.28rem .62rem;display:block;}
+  .clock-date{font-size:.58rem;color:rgba(255,255,255,.38);margin-top:.18rem;text-align:right;font-weight:600;letter-spacing:.02em;}
+  .header-title{font-size:1.18rem;font-weight:800;color:white;letter-spacing:-.01em;}
+  .header-sub{font-size:.7rem;color:rgba(255,255,255,.5);margin-top:.18rem;}
+
+  /* WINDOW TABS */
+  .window-tabs{display:flex;gap:.48rem;padding:1rem 1.25rem 0;overflow-x:auto;scrollbar-width:none;}
+  .window-tabs::-webkit-scrollbar{display:none;}
+  .window-tab{flex-shrink:0;padding:.42rem .88rem;border-radius:20px;border:1.5px solid var(--border);background:white;font-size:.73rem;font-weight:700;color:var(--text-2);cursor:pointer;transition:all .18s;white-space:nowrap;}
+  .window-tab.active{background:var(--navy);border-color:var(--navy);color:white;}
+  .window-tab:active{transform:scale(.96);}
+
+  .scroll-body{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:1.05rem 1.25rem;display:flex;flex-direction:column;gap:.95rem;}
+
+  /* NOW SERVING HERO */
+  .ns-hero{background:linear-gradient(135deg,var(--navy-dark),var(--navy-mid));border-radius:18px;overflow:hidden;box-shadow:0 2px 7px rgba(26,43,60,.12);}
+  .ns-hero-top{padding:1.2rem 1.45rem 0;display:flex;align-items:center;justify-content:space-between;}
+  .ns-label{font-size:.63rem;font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:rgba(255,255,255,.5);}
+  .ns-window-tag{font-family:'IBM Plex Mono',monospace;font-size:.63rem;color:rgba(255,255,255,.42);background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.11);border-radius:4px;padding:.18rem .52rem;}
+  .ns-number-wrap{text-align:center;padding:1.45rem 1rem 1rem;}
+  .ns-number{font-family:'IBM Plex Mono',monospace;font-size:5.2rem;font-weight:700;color:white;line-height:1;letter-spacing:-.02em;transition:all .32s;font-variant-numeric:tabular-nums lining-nums;}
+  .ns-number.pop{animation:numPop .38s cubic-bezier(.34,1.56,.64,1);}
+  @keyframes numPop{0%{transform:scale(.82);opacity:.5}100%{transform:scale(1);opacity:1}}
+  .ns-svc-pill{display:inline-flex;align-items:center;gap:.38rem;margin-top:.55rem;background:rgba(255,255,255,.11);border:1px solid rgba(255,255,255,.16);border-radius:20px;padding:.28rem .82rem;font-size:.76rem;font-weight:600;color:white;}
+  .ns-footer{display:grid;grid-template-columns:1fr 1fr 1fr;border-top:1px solid rgba(255,255,255,.11);}
+  .ns-stat{padding:.82rem .5rem;text-align:center;border-right:1px solid rgba(255,255,255,.07);}
+  .ns-stat:last-child{border-right:none;}
+  .ns-stat-val{font-family:'IBM Plex Mono',monospace;font-size:1.35rem;font-weight:600;color:white;font-variant-numeric:tabular-nums lining-nums;}
+  .ns-stat-lbl{font-size:.55rem;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:rgba(255,255,255,.42);margin-top:.14rem;}
+
+  /* QUEUE LIST */
+  .section-label{font-size:.68rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--text-muted);margin-bottom:.48rem;padding-left:.1rem;}
+  .queue-list{display:flex;flex-direction:column;gap:.52rem;}
+  .queue-row{background:white;border:1.5px solid var(--border);border-radius:11px;padding:.82rem .95rem;display:flex;align-items:center;gap:.82rem;animation:rowIn .28s ease both;}
+  @keyframes rowIn{from{opacity:0;transform:translateX(10px)}to{opacity:1;transform:translateX(0)}}
+  .queue-row.is-next{border-color:var(--navy);background:#f0f5ff;}
+  .row-pos{font-family:'IBM Plex Mono',monospace;font-size:.63rem;color:var(--text-muted);width:1.4rem;text-align:center;flex-shrink:0;}
+  .queue-row.is-next .row-pos{color:var(--navy);font-weight:700;}
+  .row-num{font-family:'IBM Plex Mono',monospace;font-size:1.35rem;font-weight:500;color:var(--text);flex:1;font-variant-numeric:tabular-nums lining-nums;}
+  .queue-row.is-next .row-num{color:var(--navy);}
+  .row-svc{font-size:.66rem;color:var(--text-muted);font-weight:600;}
+  .next-badge{font-size:.56rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--navy);background:rgba(26,43,60,.08);border:1px solid rgba(26,43,60,.16);border-radius:4px;padding:.16rem .42rem;}
+  .empty-state{text-align:center;padding:1.8rem 1rem;color:var(--text-muted);font-size:.78rem;line-height:1.6;}
+
+  /* MINI GRID */
+  .mini-grid{display:grid;grid-template-columns:1fr 1fr;gap:.62rem;}
+  .mini-card{background:white;border:1px solid var(--border);border-radius:13px;overflow:hidden;}
+  .mini-card-header{background:linear-gradient(to right,var(--navy-dark),var(--navy));padding:.58rem .88rem;display:flex;align-items:center;justify-content:space-between;border-bottom:2px solid var(--gold);}
+  .mini-card-title{font-size:.66rem;font-weight:700;color:white;}
+  .mini-card-code{font-family:'IBM Plex Mono',monospace;font-size:.58rem;color:rgba(255,255,255,.42);}
+  .mini-card-body{padding:.72rem;}
+  .mini-serving{font-family:'IBM Plex Mono',monospace;font-size:1.45rem;font-weight:600;color:var(--navy);font-variant-numeric:tabular-nums lining-nums;}
+  /* WCAG-compliant text — was too light */
+  .mini-waiting{font-size:.64rem;color:var(--text-2);margin-top:.14rem;font-weight:600;}
+  .mini-waiting strong{color:var(--text);}
+
+  /* BOTTOM NAV */
+  .bottom-nav{background:white;border-top:1px solid var(--border);display:flex;padding:.5rem .5rem calc(.5rem + var(--safe-bottom));position:sticky;bottom:0;z-index:50;box-shadow:0 -1px 3px rgba(26,43,60,.07);}
+  .nav-btn{flex:1;display:flex;flex-direction:column;align-items:center;gap:.18rem;padding:.44rem .25rem;border-radius:11px;text-decoration:none;transition:all .18s;border:none;background:transparent;}
+  .nav-btn.active{background:var(--tag-bg);}
+  .nav-label{font-size:.58rem;font-weight:700;letter-spacing:.04em;color:var(--text-muted);text-transform:uppercase;}
+  .nav-btn.active .nav-label{color:var(--navy);}
+
+  /* TREASURY OVERLAY */
+  .treasury-overlay{display:none;position:fixed;inset:0;background:rgba(17,30,43,.9);backdrop-filter:blur(6px);z-index:999;align-items:center;justify-content:center;padding:1.5rem;animation:overlayIn .38s ease both;}
+  .treasury-overlay.show{display:flex;}
+  @keyframes overlayIn{from{opacity:0}to{opacity:1}}
+  .treasury-card{background:white;border-radius:22px;padding:1.9rem 1.65rem 1.45rem;width:100%;max-width:360px;text-align:center;box-shadow:0 8px 24px rgba(0,0,0,.2),0 0 0 1px rgba(0,0,0,.07);animation:cardIn .42s cubic-bezier(.34,1.56,.64,1) both;border-top:5px solid var(--gold);}
+  @keyframes cardIn{from{opacity:0;transform:scale(.86) translateY(18px)}to{opacity:1;transform:scale(1) translateY(0)}}
+  .treasury-icon-wrap{margin-bottom:.72rem;animation:bounceIn .55s cubic-bezier(.34,1.56,.64,1) .18s both;}
+  @keyframes bounceIn{from{opacity:0;transform:scale(.5)}to{opacity:1;transform:scale(1)}}
+  .treasury-num{font-family:'IBM Plex Mono',monospace;font-size:2.7rem;font-weight:700;color:var(--navy);letter-spacing:.08em;line-height:1;margin-bottom:.95rem;}
+  .treasury-title{font-size:.78rem;font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:.12em;margin-bottom:.22rem;}
+  .treasury-dept{font-size:1.45rem;font-weight:800;color:var(--navy);margin-bottom:.95rem;line-height:1.2;}
+  .treasury-msg{font-size:.8rem;color:var(--text-2);line-height:1.65;background:#f0f5ff;border:1px solid #dde3ec;border-radius:11px;padding:.88rem 1rem;margin-bottom:.82rem;}
+  .treasury-msg strong{color:var(--navy);}
+  .treasury-msg span{font-weight:700;color:var(--navy-mid);}
+  .treasury-note{display:flex;align-items:flex-start;gap:.48rem;background:#fffbeb;border:1px solid #fde68a;border-radius:9px;padding:.68rem .88rem;font-size:.73rem;color:#78350f;text-align:left;margin-bottom:1.05rem;font-weight:500;}
+  .treasury-timer{display:flex;flex-direction:column;gap:.32rem;}
+  .treasury-timer-bar{height:5px;background:#e8edf5;border-radius:99px;overflow:hidden;}
+  .treasury-timer-fill{height:100%;background:linear-gradient(90deg,#15803d,#4ade80);border-radius:99px;width:100%;transition:width 1s linear;}
+  .treasury-timer-label{font-size:.63rem;color:var(--text-muted);font-weight:600;text-align:right;}
+
+  @keyframes fadeUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+  .scroll-body>*{animation:fadeUp .38s ease both;}
+  .scroll-body>*:nth-child(1){animation-delay:.05s;}
+  .scroll-body>*:nth-child(2){animation-delay:.1s;}
+  .scroll-body>*:nth-child(3){animation-delay:.15s;}
+ </style>
+ <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
+</head>
+<body>
+<div class="phone-shell">
+
+ <div class="status-bar">
+  <div class="status-time" id="status-time">9:41</div>
+  <div class="status-icons">
+   <div class="live-chip" id="live-chip"><div class="live-dot" id="live-dot"></div><span id="live-label">Live</span></div>
+  </div>
+ </div>
+
+ <div class="app-header">
+  <div class="header-top">
+   <div class="header-brand">
+    <div class="app-seal"><img src="data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAUDBAQEAwUEBAQFBQUGBwwIBwcHBw8LCwkMEQ8SEhEPERETFhwXExQaFRERGCEYGh0dHx8fExciJCIeJBweHx7/wAARCABkAGQDASIAAhEBAxEB/8QAGwABAAMBAQEBAAAAAAAAAAAAAAMEBQIBBgf/xAA1EAACAQMCBAQEBAcBAAAAAAABAgMABBEFIRIxQVFhEyJxBhQygZEVI0KhscHR4fAlUmL/xAAUAQEAAAAAAAAAAAAAAAAAAAAA/8QAFBEBAAAAAAAAAAAAAAAAAAAAAP/aAAwDAQACEQMRAD8A/fKKKKAKKKKAKKKKAK8muIYFDS9h3JGa9auL4JJBdXUE0Tw20YkPOkFi3QAD1z1oAuqKyLLWbeWJZZ5oIQW2kNKCu/bPz6VqLIjpuRgynuDmgHUUUUAVl9fQ2SBpSxLHCIihnc+ig8z9K1K87W47R00+x064tRctIIblmjjk5MwHJgpJxywT0GDmgIpW1PxKqvbWGqCEsyhTJFtAz33bRiuHhLX9d1p53N1pT2cRKoJoWDvJtLd8ooB7KeYrJ1Hw+8eoXup3mpa1FcXMvM9vFHiJSAMZUNj6VL4Xs9Qt49R+0X89xBJeO0UMqJmMY3DBCgjcW6+5oA9Tooor50AKKKKAKKKKAKKKKAKKoXl4kLxW6bZLmf8AcijPUjGc+g/U9KAPD1za6fFvuZBGWbaiYLO59FUcyfYV51kVLXUrHUIkleO3nV2jX9xGUgFl9cE5HsfKtbxBcC2020cqSZLlQnPGVOW/MDArJv7a5sbwXEbRvFeqsdxGz7VEozscH9wY4HUZB9KAPYVbKhvcYIzX0VJE8hEYJBVSemaz4tWMNwtveRm2kxlX37on92b8j+dRXWoRT3kVlatm6kBl3Ng8tI8yT0AGCPQ96AMptXvNRGnNqGmtGqSGW4ETZVTkbAGIBPc5HljzrpvtMtdRWEXEZcQTJPHhiMOhyDx1GcGp9PtI7K0S3TnsbdzuIXwQPU+Z96sUAUUUUAFFFFAFFFFAFFFFAFY+tSRq9jbJlbiW5V42HUbRlj+QrYqtqdqt5YTQN+LGV/5DIoA+db21mvrdr+SVpLiJDHCzDAiBxleXUnArK1W7e5s9T1JHbyEi8lTIDSM2AD+nMfQVqyRBJpWHKKSSFMjLvwfKuVYIrHR1Vo7iFi+WdHwxGeWfnQB7VFFFAFFFFAFFFFAFFFFAQXTyxW7yxStE6DdlQCTjrjPSq63n2uWGGGLZDv3SsjFd+wEgBgMb88x0/UgbbLuiZCM7uoqJrG1uMGWJZCoIBIwcHtQB5hBFZ3GqafHbp9ne9kC3bOx3HzGOgy3PpXt9f0+y/vJdqfRD8z9hXC2soFt4kJTChVHMVmz3K3V6WYBpZOQXqEjGw/PckfIDzoA6RFW50u3X7MaI2EJxmQ9Cfr0q1UyQAJEMYHQetFAFFFFAFFFFAFFFFAGfqdh51bqK3DXVtEGEm7dhQTjGM57e1U57KOSL7TbosN2IzGLhJCjBeMhu23nWhVae0guizSRgsy7WOBQB8+6bFYXGnLYWSRRLcvIsTq53Af6ifKt2L7W0yCSxQBW6F8cj7e1buoK2naXaadFi1sI3TuSMBB/AVkxoiG9bG4yOGXPThTj/AO8kfPFAFiKJIIliijVI1GAijAA9KsaVIiaomBiOaJo+3U7l/Wt+gCjRRRQBRRRQBRRRQBRRRQH/2Q==" alt="Rosario Seal" style="width:100%;height:100%;object-fit:cover;mix-blend-mode:multiply;"></div>
+    <div>
+     <div class="brand-name">OMCR</div>
+     <div class="brand-sub">Civil Registrar</div>
+    </div>
+   </div>
+   <div class="clock-group">
+    <div class="clock-badge" id="clock">--:--</div>
+    <div class="clock-date" id="clock-date">---</div>
+   </div>
+  </div>
+  <div class="header-title">Queue Display</div>
+  <div class="header-sub">Live status — select a service window below</div>
+ </div>
+
+ <!-- Window tabs -->
+ <div class="window-tabs" id="window-tabs">
+  <button class="window-tab active" data-code="B" onclick="switchView('B',this)"><i data-lucide="file-plus" class="lucide"></i>Birth</button>
+  <button class="window-tab" data-code="M" onclick="switchView('M',this)"><i data-lucide="heart" class="lucide"></i>Marriage</button>
+  <button class="window-tab" data-code="D" onclick="switchView('D',this)"><i data-lucide="file-x" class="lucide"></i>Death</button>
+  <button class="window-tab" data-code="C" onclick="switchView('C',this)"><i data-lucide="pencil" class="lucide"></i>Correction</button>
+ </div>
+
+ <div class="scroll-body">
+  <!-- Now Serving Hero -->
+  <div class="ns-hero">
+   <div class="ns-hero-top">
+    <div class="ns-label">Now Serving</div>
+    <div class="ns-window-tag" id="ns-window">Window 1</div>
+   </div>
+   <div class="ns-number-wrap">
+    <div class="ns-number" id="ns-number">—</div>
+    <div class="ns-svc-pill" id="ns-pill">Select a window</div>
+   </div>
+   <div class="ns-footer">
+    <div class="ns-stat"><div class="ns-stat-val" id="stat-issued">0</div><div class="ns-stat-lbl">Issued</div></div>
+    <div class="ns-stat"><div class="ns-stat-val" id="stat-waiting">0</div><div class="ns-stat-lbl">Waiting</div></div>
+    <div class="ns-stat"><div class="ns-stat-val" id="stat-served">0</div><div class="ns-stat-lbl">Served</div></div>
+   </div>
+  </div>
+
+  <!-- Up Next -->
+  <div>
+   <div class="section-label">Up Next</div>
+   <div class="queue-list" id="queue-list">
+    <div class="empty-state"><i data-lucide="clock" class="lucide" style="width:28px;height:28px;opacity:.35;display:block;margin:0 auto .5rem;"></i>No one in queue yet.</div>
+   </div>
+  </div>
+
+  <!-- All Windows -->
+  <div>
+   <div class="section-label">All Windows</div>
+   <div class="mini-grid" id="mini-grid"></div>
+  </div>
+ </div>
+
+ <nav class="bottom-nav">
+  <a href="omcr-client.html" class="nav-btn"><div class="nav-icon"><i data-lucide="ticket" class="lucide"></i></div><div class="nav-label">Get Number</div></a>
+  <a href="omcr-display.html" class="nav-btn active"><div class="nav-icon"><i data-lucide="layout-list" class="lucide"></i></div><div class="nav-label">Queue Board</div></a>
+ </nav>
+
+ <!-- Treasury Alert -->
+ <div class="treasury-overlay" id="treasury-overlay">
+  <div class="treasury-card">
+   <div class="treasury-icon-wrap"><i data-lucide="landmark" class="lucide treasury-icon"></i></div>
+   <div class="treasury-num" id="treasury-num">B001</div>
+   <div class="treasury-title">Proceed to the</div>
+   <div class="treasury-dept">Treasury Department</div>
+   <div class="treasury-msg">Please proceed to the <strong>Municipal Treasury Office</strong> to pay the service fee for your <span id="treasury-svc"></span> request.</div>
+   <div class="treasury-note"><span>💡</span><span>Bring your queue number and a valid ID when paying.</span></div>
+   <div class="treasury-timer">
+    <div class="treasury-timer-bar"><div class="treasury-timer-fill" id="treasury-timer-fill"></div></div>
+    <div class="treasury-timer-label" id="treasury-timer-label">Closing in 15s</div>
+   </div>
+  </div>
+ </div>
+</div>
+
+<script>
+ const SVCS = {
+   B:{name:'Birth Certificate',icon:'file-plus',window:'Window 1'},
+   M:{name:'Marriage Certificate',icon:'heart',window:'Window 2'},
+   D:{name:'Death Certificate',icon:'file-x',window:'Window 3'},
+   C:{name:'Correction of Entry',icon:'pencil',window:'Window 4'}
+ };
+ let currentCode = 'B';
+
+ function getState() {
+   try { return JSON.parse(localStorage.getItem('omcr_queue'))||{counters:{B:0,M:0,D:0,C:0},serving:{B:0,M:0,D:0,C:0}}; }
+   catch(e){return{counters:{B:0,M:0,D:0,C:0},serving:{B:0,M:0,D:0,C:0}};}
+ }
+
+ function switchView(code, btn) {
+   currentCode = code;
+   document.querySelectorAll('.window-tab').forEach(b=>b.classList.remove('active'));
+   btn.classList.add('active');
+   render();
+ }
+
+ function render() {
+   const state = getState();
+   const code = currentCode;
+   const svc = SVCS[code];
+   const serving = state.serving[code]||0;
+   const total = state.counters[code]||0;
+   const waiting = Math.max(0,total-serving);
+   const numEl = document.getElementById('ns-number');
+   const newDisp = serving > 0 ? code+String(serving).padStart(3,'0') : '—';
+   if (numEl.textContent !== newDisp) { numEl.classList.remove('pop'); void numEl.offsetWidth; numEl.classList.add('pop'); numEl.textContent = newDisp; }
+   document.getElementById('ns-pill').innerHTML = serving > 0 ? `<i data-lucide="${svc.icon}" class="lucide" style="width:13px;height:13px;vertical-align:-2px;margin-right:4px;"></i>${svc.name}` : 'No one being served';
+   document.getElementById('ns-window').textContent = svc.window;
+   document.getElementById('stat-issued').textContent = total;
+   document.getElementById('stat-waiting').textContent = waiting;
+   document.getElementById('stat-served').textContent = serving;
+   const list = document.getElementById('queue-list');
+   list.innerHTML = '';
+   if (serving >= total) {
+     list.innerHTML = '<div class="empty-state"><i data-lucide="check-circle" class="lucide" style="width:28px;height:28px;opacity:.35;display:block;margin:0 auto .5rem;"></i>No one waiting.</div>';
+   } else {
+     for (let i=serving+1; i<=Math.min(serving+5,total); i++) {
+       const isNext = i===serving+1;
+       const row = document.createElement('div');
+       row.className='queue-row'+(isNext?' is-next':'');
+       row.innerHTML=`<div class="row-pos">${isNext?'→':i-serving}</div><div class="row-num">${code+String(i).padStart(3,'0')}</div><div class="row-svc">${svc.name}</div>${isNext?'<div class="next-badge">Next</div>':''}`;
+       list.appendChild(row);
+     }
+   }
+   const grid = document.getElementById('mini-grid'); grid.innerHTML='';
+   for (const [c,sv] of Object.entries(SVCS)) {
+     const s=state.serving[c]||0, t=state.counters[c]||0, w=Math.max(0,t-s);
+     const disp=s>0?c+String(s).padStart(3,'0'):'—';
+     const card=document.createElement('div'); card.className='mini-card';
+     card.innerHTML=`<div class="mini-card-header"><div class="mini-card-title"><i data-lucide="${sv.icon}" class="lucide mini-icon"></i>${sv.name.split(' ')[0]}</div><div class="mini-card-code">${c}-Series</div></div><div class="mini-card-body"><div class="mini-serving">${disp}</div><div class="mini-waiting"><strong>${w}</strong> waiting &nbsp;·&nbsp; <strong>${t}</strong> total</div></div>`;
+     grid.appendChild(card);
+   }
+   if (window.lucide) lucide.createIcons();
+ }
+
+ function updateTime() {
+   const now = new Date();
+   const t = now.toLocaleTimeString('en-PH',{hour:'2-digit',minute:'2-digit',hour12:false});
+   document.getElementById('clock').textContent = t;
+   document.getElementById('status-time').textContent = `${now.getHours()}:${String(now.getMinutes()).padStart(2,'0')}`;
+   // Add date below clock
+   const dateEl = document.getElementById('clock-date');
+   if (dateEl) dateEl.textContent = now.toLocaleDateString('en-PH',{weekday:'short',month:'short',day:'numeric'});
+ }
+
+ // Connecting state animation
+ let lastStateHash = '';
+ function checkConnectivity() {
+   try {
+     const state = getState();
+     const h = JSON.stringify(state);
+     const chip = document.getElementById('live-chip');
+     const dot  = document.getElementById('live-dot');
+     const lbl  = document.getElementById('live-label');
+     if (h !== lastStateHash) {
+       lastStateHash = h;
+       chip.classList.remove('connecting'); dot.classList.remove('connecting'); lbl.textContent = 'Live';
+     }
+   } catch(e) {
+     const chip = document.getElementById('live-chip');
+     const dot  = document.getElementById('live-dot');
+     const lbl  = document.getElementById('live-label');
+     chip.classList.add('connecting'); dot.classList.add('connecting'); lbl.textContent = 'Connecting...';
+   }
+ }
+
+ setInterval(render, 1000);
+ setInterval(updateTime, 10000);
+ setInterval(checkTreasuryAlert, 500);
+ setInterval(checkConnectivity, 2000);
+ render(); updateTime(); checkConnectivity();
+
+ /* Treasury Alert */
+ let treasuryShown = null;
+ let treasuryCountdown = null;
+ function checkTreasuryAlert() {
+   const state = getState();
+   const alert = state.treasuryAlert;
+   if (alert && alert.num !== treasuryShown) { treasuryShown = alert.num; showTreasuryAlert(alert); }
+   if (!alert && treasuryShown) hideTreasuryAlert();
+ }
+ function showTreasuryAlert(alert) {
+   const overlay = document.getElementById('treasury-overlay');
+   document.getElementById('treasury-num').textContent = alert.num;
+   document.getElementById('treasury-svc').textContent = alert.service;
+   overlay.classList.add('show');
+   if (window.lucide) lucide.createIcons();
+   const fill = document.getElementById('treasury-timer-fill');
+   const label = document.getElementById('treasury-timer-label');
+   let secs = 15; fill.style.width='100%'; label.textContent=`Closing in ${secs}s`;
+   clearInterval(treasuryCountdown);
+   treasuryCountdown = setInterval(()=>{
+     secs--; fill.style.width=(secs/15*100)+'%'; label.textContent=secs>0?`Closing in ${secs}s`:'Closing...';
+     if(secs<=0){clearInterval(treasuryCountdown);hideTreasuryAlert();}
+   },1000);
+ }
+ function hideTreasuryAlert() { document.getElementById('treasury-overlay').classList.remove('show'); treasuryShown=null; clearInterval(treasuryCountdown); }
+</script>
+</body>
+</html>
